@@ -1,0 +1,653 @@
+Bilkul! Abhi tak humne AWS Solutions Architect Associate (SAA-C03) mein Day 1: AWS Fundamentals + IAM aur Day 2: EC2 cover kiya hai.
+
+Neeche complete revision notes hain. Maine concepts ke saath important exam points, practical examples aur common traps bhi include kiye hain. Inhe apne handwritten notes mein copy kar sakte ho.
+AWS SAA-C03 – Complete Revision Notes (Day 1 + Day 2)
+Day 1 + Day 2
+Covered topics
+- AWS Fundamentals & Global Infrastructure
+- IAM – Beginner to Advanced
+- EC2 – Beginner to Advanced
+- EBS, Snapshots & Storage
+- EC2 Pricing & Placement Groups
+- User Data, Metadata & IAM Roles
+- Auto Scaling, Launch Templates & Load Balancers
+  Next topic: VPC
+  Revision notes
+
+DAY 1 – AWS Fundamentals
+1. What is Cloud Computing?
+Cloud Computing ka matlab hai internet ke through computing resources use karna, jaise:
+- EC2 – Virtual Servers
+- S3 – Object Storage
+- RDS – Managed Database
+- Lambda – Serverless Computing
+Why AWS?
+- Pay-as-you-go pricing
+- Scalability
+- High availability
+- Global infrastructure
+- Less hardware maintenance
+Scalability vs Elasticity
+Scalability	Elasticity
+Capacity increase karna	Demand ke according capacity automatically increase/decrease
+Manual ya automatic ho sakti hai	Demand ke saath dynamically adjust hoti hai
+Example: 2 EC2 se 4 EC2	Traffic badha toh 4, kam hua toh 2
+2. AWS Global Infrastructure
+campus.datacamp.com
+
+
+Component	Meaning
+Region	Geographical area
+Availability Zone (AZ)	Region ke andar isolated infrastructure location
+Edge Location	Content users ke paas deliver karne ka location
+Example:
+- Region: Mumbai (ap-south-1)
+- AZ: Mumbai Region ke multiple isolated AZs
+- Edge Location: CloudFront content delivery point
+Exam traps:
+- Region aur AZ same nahi hain.
+- Ek Region mein multiple AZs hote hain.
+- Edge Locations primarily low-latency content delivery ke liye use hote hain.
+3. Shared Responsibility Model
+docs.aws.amazon.com
+
+
+AWS = Security OF the Cloud
+
+AWS responsible:
+- Physical data centers
+- Physical servers
+- Networking infrastructure
+- Hardware
+- Managed service underlying infrastructure
+Customer = Security IN the Cloud
+
+Customer responsible:
+- Data
+- IAM permissions
+- Application security
+- EC2 guest OS patching
+- Security Group configuration
+Important difference:
+Service	OS patching responsibility
+EC2	Customer
+RDS	AWS underlying OS
+Lambda	AWS runtime infrastructure
+4. AWS Well-Architected Framework
+Six pillars:
+1. Operational Excellence
+2. Security
+3. Reliability
+4. Performance Efficiency
+5. Cost Optimization
+6. Sustainability
+Exam mein scenario diya hota hai aur poochte hain kaunsa pillar apply hota hai.
+DAY 1 – IAM (Identity and Access Management)
+5. IAM Basics
+IAM ek global AWS service hai jo control karti hai:
+- Kaun AWS access kar sakta hai?
+- Kya actions perform kar sakta hai?
+- Kaunse resources access kar sakta hai?
+IAM global service hai, Region-specific nahi.
+6. IAM User, Group, Role
+Component	Purpose
+User	Individual identity
+Group	Multiple users ko common permissions dena
+Role	Temporary credentials ke saath AWS access
+Example:
+- Developer group → EC2 permissions
+- Admin group → Admin permissions
+- EC2 Role → S3 access
+Important:
+- Ek user multiple groups mein ho sakta hai.
+- IAM groups ke andar nested groups nahi hote.
+- Role assume karne par temporary credentials milte hain.
+7. Root User vs IAM User
+Root User	IAM User
+Account owner identity	Created identity
+Full account-level access	Assigned permissions
+Daily use avoid karo	Daily work ke liye use karo
+MFA enable karo	MFA enable karo
+Important: Root user ke access keys create karne se bachna chahiye.
+8. IAM Policy
+IAM Policy JSON document hota hai jo permissions define karta hai.
+
+Example:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::my-bucket/*"
+    }
+  ]
+}
+
+
+Important fields:
+Field	Meaning
+Version	Policy language version
+Statement	Permission rules
+Effect	Allow / Deny
+Action	Allowed/denied operation
+Resource	AWS resource
+Condition	Additional conditions
+S3 ARN difference:
+
+Bucket:
+arn:aws:s3:::my-bucket
+
+
+Objects:
+arn:aws:s3:::my-bucket/*
+
+
+9. IAM Policy Types
+Policy	Meaning
+Identity-based	User, Group, Role par attach
+Resource-based	Resource par attach
+Permissions Boundary	Maximum permissions limit
+SCP	AWS Organization account ki maximum permissions limit
+Session Policy	Assumed role session ki permissions restrict
+Important:
+- Explicit Deny always overrides Allow.
+- Default permission is implicit Deny.
+- SCP permission grant nahi karta.
+- Permissions Boundary bhi permission grant nahi karta.
+10. IAM Role – EC2 to S3
+linkedin.com
+
+
+Production scenario:
+
+EC2 application ko S3 access chahiye.
+
+Correct flow:
+1. IAM Role create karo.
+2. Role mein S3 permissions attach karo.
+3. EC2 ko Instance Profile ke through Role attach karo.
+4. EC2 application IMDS se temporary credentials obtain karti hai.
+5. Application S3 access karti hai.
+Never hardcode AWS access keys in application code.
+11. Trust Policy vs Permissions Policy
+Trust Policy	Permissions Policy
+Kaun role assume kar sakta hai?	Role kya kar sakta hai?
+Trust define karta hai	Permissions define karta hai
+Example: EC2 service	Example: S3 GetObject
+12. STS – Security Token Service
+STS temporary security credentials generate karta hai.
+
+Common use cases:
+- Cross-account access
+- AssumeRole
+- Temporary credentials
+- Federated access
+Example:
+
+Account A ka user Account B ka IAM Role assume karta hai, aur temporary credentials se access milta hai.
+13. IAM Identity Center
+Multiple AWS accounts aur applications ka centralized access management.
+
+Example: Organization ke employees ko ek central login se multiple AWS accounts access dena.
+14. IAM Exam Traps
+- EC2 ko S3 access chahiye → IAM Role.
+- Hardcoded credentials → Avoid.
+- Explicit Deny + Allow → Deny wins.
+- SCP → Maximum permission boundary, grant nahi.
+- Permissions Boundary → Maximum permissions limit.
+- Cross-account access → Role + Trust Policy.
+- Least Privilege → Minimum required permissions.
+- IAM → Global service.
+DAY 2 – EC2 (Elastic Compute Cloud)
+15. What is EC2?
+EC2 AWS ki virtual machine service hai.
+
+EC2 mein:
+- CPU
+- RAM
+- Operating System
+- Network
+- Storage
+Example: Tum apni Next.js application EC2 instance par deploy kar sakte ho.
+16. EC2 Instance Types
+novelvista.com
+
+
+Family	Purpose	Example
+T	Burstable general purpose	Small web workloads
+M	Balanced CPU/RAM	General applications
+C	Compute optimized	CPU-heavy processing
+R	Memory optimized	In-memory databases
+X	High memory	Large memory workloads
+P/G	Accelerated computing	GPU, ML
+I/D	Storage optimized	High I/O workloads
+Remember:
+- T → Burstable
+- C → Compute
+- R → RAM
+- P/G → GPU
+- I/D → Storage
+17. AMI – Amazon Machine Image
+AMI ek template hai jisse EC2 launch hota hai.
+
+AMI mein ho sakta hai:
+- Operating System
+- Installed software
+- Application configuration
+- Storage mappings
+Golden AMI approach:
+1. Base AMI launch karo.
+2. Required packages install karo.
+3. Security configuration karo.
+4. Application setup karo.
+5. Custom AMI create karo.
+6. Same configuration se multiple EC2 launch karo.
+Important:
+- AMI running instance nahi hota.
+- AMI se instances launch hote hain.
+- AMI mein application code tabhi hoga jab usse AMI banate waqt include kiya gaya ho.
+18. EBS vs Instance Store
+datamounts.com
+
+
+EBS	Instance Store
+Persistent block storage	Temporary local storage
+Instance stop/start par data normally persists	Lifecycle/host event se data lose ho sakta hai
+Network-attached storage	Physical host-attached storage
+Snapshots supported	EBS snapshot jaisa backup workflow nahi
+Database storage	Cache, scratch data
+Example:
+- Database data → EBS
+- Temporary processing files → Instance Store
+Exam trap: Instance Store ko permanent database storage ke liye select mat karna.
+19. EBS Volume Types
+Type	Purpose
+gp3	General-purpose SSD
+io2	High IOPS, critical databases
+st1	Throughput-intensive HDD
+sc1	Infrequent access, low-cost HDD
+Important:
+- gp3 baseline: 3,000 IOPS and 125 MiB/s.
+- gp3 mein IOPS aur throughput independently configure kar sakte ho.
+- io2 → High performance database.
+- st1 → Sequential throughput workloads.
+- sc1 → Infrequent access.
+- st1/sc1 boot volumes nahi ban sakte.
+IOPS vs Throughput
+- IOPS = Kitne input/output operations per second.
+- Throughput = Kitna data per second transfer hota hai.
+20. EBS Snapshots
+medium.com
+
+
+Snapshot = EBS volume ka point-in-time backup.
+
+Features:
+- Incremental snapshots.
+- AWS-managed S3 infrastructure mein stored.
+- Different AZ mein volume restore kar sakte hain.
+- Snapshot copy karke another Region mein le ja sakte hain.
+- KMS encryption supported.
+Production recovery example:
+
+AZ-A fail ho gaya:
+1. Snapshot available hai.
+2. AZ-B mein snapshot se EBS volume create karo.
+3. EC2 launch karo.
+4. Volume attach karo.
+5. Filesystem mount karo.
+6. Database/application recover karo.
+7. Verify karo.
+Important:
+- Normal EBS snapshot crash-consistent hota hai.
+- Application-consistent backup ke liye database writes flush/quiesce ya native backup use karo.
+- Backup banane ke baad restore test bhi karo.
+21. EBS Encryption
+Encryption protects:
+- Data at rest.
+- Data in transit between EC2 and EBS.
+- Snapshots.
+AWS KMS encryption keys manage karne ke liye use hota hai.
+22. EBS Volume Resize
+Volume size increase karne ke liye:
+1. EBS volume modify karo.
+2. OS partition expand karo, if required.
+3. Filesystem resize karo.
+4. df -h se verify karo.
+Linux commands:
+lsblk
+df -h
+sudo growpart /dev/xvda 1
+sudo resize2fs /dev/xvda1
+
+
+XFS filesystem ke liye:
+sudo xfs_growfs /
+
+
+Actual device name aur filesystem verify karna zaroori hai.
+23. EBS Multi-Attach
+Multi-Attach supported io1/io2 configurations mein same AZ ke multiple EC2 instances ko ek EBS volume attach karne deta hai.
+
+Important:
+- Same AZ restriction.
+- Application/filesystem coordination required.
+- Automatically safe shared filesystem nahi banata.
+EC2 Purchasing Options
+24. EC2 Pricing Models
+Option	Best For
+On-Demand	Unpredictable workloads
+Reserved Instances	Predictable long-term usage
+Savings Plans	Long-term hourly spend commitment
+Spot	Interruptible workloads
+Dedicated Host	Dedicated physical server
+Dedicated Instance	Single-customer dedicated hardware
+Capacity Reservation	Specific AZ mein capacity guarantee
+On-Demand
+- No long-term commitment.
+- Pay for usage.
+- Testing and unpredictable workloads.
+Reserved Instances
+- 1-year or 3-year commitment.
+- Standard RI → Less flexibility, generally greater discount.
+- Convertible RI → More flexibility.
+- Payment options: All Upfront, Partial Upfront, No Upfront.
+- Zonal RI capacity reservation provide kar sakta hai; Regional RI generally nahi.
+Savings Plans
+- 1-year or 3-year hourly spend commitment.
+- Compute Savings Plan → EC2, Fargate, Lambda.
+- EC2 Instance Savings Plan → Specific EC2 instance family and Region.
+- Dono discount provide karte hain.
+Spot Instances
+- AWS spare capacity.
+- Large discount.
+- Can be interrupted.
+Good for:
+- Batch processing
+- CI/CD runners
+- Image/video processing
+- Fault-tolerant distributed jobs
+Bad for:
+- Single critical database without replication
+- Workloads that cannot tolerate interruption
+Dedicated Host vs Dedicated Instance
+Dedicated Host	Dedicated Instance
+Dedicated physical server	Dedicated hardware
+Host-level visibility	Host-level visibility/management limited
+BYOL use cases	Dedicated tenancy use cases
+Capacity Reservation
+Specific AZ mein EC2 capacity reserve karta hai.
+
+Important:
+- Unused capacity reservation bhi charge hota hai.
+- Alone discount nahi deta.
+- Eligible RI/Savings Plans ke saath billing benefits combine ho sakte hain.
+EC2 Placement Groups
+25. Placement Group Types
+notes.kodekloud.com
+
+
+Type	Purpose	Example
+Cluster	Low latency, high throughput	HPC
+Spread	Maximum fault isolation	Critical instances
+Partition	Distributed workload isolation	Kafka, Hadoop
+Cluster Placement Group
+- Instances ko close placement milti hai.
+- Same AZ.
+- Low latency, high network throughput.
+- Hardware failure ka impact colocated instances par ho sakta hai.
+Spread Placement Group
+- Instances ko separate underlying hardware par place karta hai.
+- Maximum fault isolation.
+- Maximum 7 running instances per AZ per group.
+Partition Placement Group
+- Instances partitions mein divide hote hain.
+- Different partitions separate hardware use karte hain.
+- Maximum 7 partitions per AZ.
+- Kafka, Hadoop, Cassandra jaise distributed workloads.
+EC2 User Data, Metadata & IAM Instance Profile
+26. User Data
+EC2 launch ke time startup instructions execute karne ke liye use hota hai.
+
+Example:
+#!/bin/bash
+apt update -y
+apt install nginx -y
+systemctl enable nginx
+systemctl start nginx
+
+
+Important:
+- Linux mein normally first boot par execute hota hai.
+- Default behavior mein har reboot par execute nahi hota.
+- Every boot par action chahiye toh systemd service use kar sakte ho.
+- User Data mein secrets hardcode nahi karne chahiye.
+Logs:
+/var/log/cloud-init-output.log
+
+
+27. Instance Metadata
+EC2 ke baare mein information provide karta hai.
+
+Example:
+- Instance ID
+- Private IP
+- Instance type
+- Availability Zone
+- IAM Role credentials
+Endpoint:
+http://169.254.169.254/
+
+
+IMDSv2 recommended hai. Ismein token-based request hoti hai aur SSRF risk ko reduce karne mein help karta hai.
+28. IAM Instance Profile
+Instance Profile EC2 ko IAM Role associate karne ka mechanism hai.
+
+Flow:
+EC2
+  |
+Instance Profile
+  |
+IAM Role
+  |
+IAM Policy
+  |
+S3 Permissions
+
+
+Application temporary credentials automatically obtain kar sakti hai.
+
+Exam scenario: EC2 application ko S3 access chahiye.
+
+Correct answer: IAM Role attach through Instance Profile.
+Auto Scaling Group (ASG)
+29. What is ASG?
+ASG automatically EC2 instances ki quantity manage karta hai.
+
+Example:
+Minimum: 2
+Desired: 4
+Maximum: 10
+
+
+Meaning:
+- Minimum = 2 se kam nahi.
+- Desired = 4 target instances.
+- Maximum = 10 se zyada nahi.
+30. Auto Scaling Policies
+Policy	Meaning
+Target Tracking	Metric ko target value ke paas maintain karna
+Step Scaling	Alarm ke basis par different scaling steps
+Simple Scaling	Single scaling adjustment
+Scheduled Scaling	Fixed schedule par scaling
+Predictive Scaling	Forecasted demand ke according scaling
+Example:
+
+Average CPU target = 50%.
+
+Agar traffic badhne se CPU 85% ho jaata hai, Target Tracking policy additional instances launch kar sakti hai.
+
+Agar traffic kam hota hai toh instances scale-in ho sakte hain.
+31. ASG Health Checks
+ASG health checks:
+- EC2 status checks
+- Optional ELB health checks
+Agar ELB health check enabled hai aur instance unhealthy mark hota hai, ASG usse replace kar sakta hai.
+
+Important:
+
+EC2 running ka matlab application healthy hona nahi hai.
+Launch Template
+32. What is Launch Template?
+Launch Template EC2 launch configuration define karta hai.
+
+Ismein:
+- AMI
+- Instance Type
+- Key Pair
+- Security Groups
+- IAM Instance Profile
+- EBS volumes
+- User Data
+ASG Launch Template se instances launch karta hai.
+
+Launch Template vs Launch Configuration
+Launch Template	Launch Configuration
+Newer	Older
+Versioning support	Versioning nahi
+More features	Limited features
+Recommended	Legacy
+Important exam trap:
+
+Launch Template Version 2 create karne se ASG automatically Version 2 use nahi karta, agar woh Version 1 par pinned hai.
+
+ASG update karo ya $Latest / $Default version selector configure karo.
+Load Balancers
+33. ALB vs NLB vs GWLB
+ruhanyat-994.github.io
+
+
+Load Balancer	OSI Layer	Purpose
+ALB	Layer 7	HTTP/HTTPS routing
+NLB	Layer 4	TCP/UDP/TLS traffic
+GWLB	Layer 3	Network security appliances
+ALB – Application Load Balancer
+Features:
+- HTTP/HTTPS
+- Host-based routing
+- Path-based routing
+- Header/query routing
+- WebSocket
+- Redirects
+- Fixed responses
+Example:
+/api/*       → API Target Group
+/admin/*     → Admin Target Group
+/images/*    → Image Target Group
+
+
+NLB – Network Load Balancer
+Features:
+- TCP
+- UDP
+- TLS
+- High performance
+- Low latency
+- Static IP support
+GWLB – Gateway Load Balancer
+- Layer 3.
+- Third-party virtual appliances.
+- Firewall, IDS, IPS.
+- GENEVE protocol over UDP port 6081.
+34. Target Groups
+Target Group mein backend targets register hote hain.
+
+Examples:
+- EC2
+- IP addresses
+- Lambda (ALB supported configuration)
+ASG ko Target Group ke saath associate kar sakte hain. New EC2 instances automatically register ho sakte hain.
+35. Health Checks
+Load Balancer health checks se verify karta hai ki backend application healthy hai ya nahi.
+
+Example:
+GET /health
+
+
+Agar application unhealthy hai toh normal routing mein unhealthy target ko traffic nahi diya jata, jab healthy targets available hon.
+
+Important:
+- EC2 running ≠ Application healthy.
+- ALB health checks application-level endpoint check kar sakte hain.
+- ASG ko ELB health checks enable karne par unhealthy instances replace karne ka signal mil sakta hai.
+36. Sticky Sessions
+Sticky Session same user ko same backend instance par route karne mein help karta hai.
+
+Problem:
+
+- Instance-specific session data hone par instance failure se user session impact ho sakta hai.
+
+Production recommendation:
+- Redis / shared session store use karo.
+- Application ko stateless design karo.
+37. TLS Termination
+ALB par HTTPS traffic terminate kar sakte hain.
+
+Flow:
+Client -- HTTPS --> ALB -- HTTP/HTTPS --> EC2
+
+
+ACM certificate ALB par attach kar sakte hain.
+
+Sensitive applications mein ALB se backend tak bhi HTTPS encryption use kar sakte hain.
+Cross-Zone Load Balancing
+38. Cross-Zone Explained
+Cross-Zone Load Balancing ka matlab hai ek AZ ka load balancer node doosri AZ ke registered healthy targets ko bhi traffic send kar sakta hai.
+linkedin.com
+
+
+Load Balancer	Default
+ALB	Always enabled at load balancer level
+NLB	Disabled
+GWLB	Disabled
+NLB Cross-Zone disabled:
+
+Har NLB node apne AZ ke targets ko route karta hai.
+
+NLB Cross-Zone enabled:
+
+NLB node other AZ ke targets ko bhi route kar sakta hai.
+
+Important:
+- Cross-Zone alone high availability guarantee nahi karta.
+- Multi-AZ deployment, healthy targets aur correct configuration bhi zaroori hain.
+- NLB/GWLB mein cross-zone enable karne se inter-AZ data transfer charges affect ho sakte hain.
+Most Important Exam Revision Table
+Scenario	Correct AWS concept
+EC2 needs S3 access	IAM Role + Instance Profile
+Startup script	User Data
+EC2 information	Instance Metadata
+Secure metadata access	IMDSv2
+Persistent EC2 storage	EBS
+Temporary local storage	Instance Store
+EBS backup	Snapshot
+High IOPS database	io2
+General-purpose SSD	gp3
+High sequential throughput	st1
+Low-cost cold HDD	sc1
+Low-latency HPC	Cluster Placement Group
+Hardware fault isolation	Spread Placement Group
+Kafka distributed workloads	Partition Placement Group
+Automatic EC2 scaling	ASG
+Maintain average CPU target	Target Tracking
+EC2 configuration template	Launch Template
+HTTP path-based routing	ALB
+TCP/UDP high performance	NLB
+Third-party firewall inspection	GWLB
+Dedicated physical server	Dedicated Host
+Interruptible cheap compute	Spot
+Long-term compute discount	Savings Plans
+Specific AZ capacity guarantee	Capacity Reservation
+Cross-account access	STS AssumeRole
+Minimum permissions	Least Privilege
