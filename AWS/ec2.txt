@@ -1,0 +1,450 @@
+AWS different workloads ke liye different instance families provide karta hai.
+Family	Main purpose	Example workload
+T / M	General purpose	Web application, small backend
+C	Compute optimized	CPU-heavy processing
+R / X	Memory optimized	In-memory databases
+P / G	Accelerated computing	ML, AI, graphics
+I / D	Storage optimized	High IOPS, data processing
+
+
+Question mein requirement	Instance family
+Balanced CPU + RAM	M
+Burstable CPU	T
+High CPU	C
+High RAM	R / X
+GPU / ML	P / G
+High local storage I/O	I / D
+
+
+
+
+Pehle ye difference yaad rakho:
+EBS type	Main use
+gp3	General-purpose SSD
+io2	High-performance, provisioned IOPS SSD
+st1	Throughput-intensive HDD
+sc1	Cold HDD, infrequently accessed data
+
+
+- Normal application disk → gp3
+- Critical database, high IOPS → io2
+- Big sequential data processing → st1
+- Infrequently accessed data → sc1
+
+
+AWS ke major purchasing options:
+Option	Kab use karna hai
+On-Demand	No long-term commitment
+Reserved Instances	Predictable long-term usage
+Savings Plans	Flexible long-term compute commitment
+Spot Instances	Interruptible workloads, lower cost
+Dedicated Hosts	Dedicated physical server
+Dedicated Instances	Hardware dedicated to one customer
+Agla lesson On-Demand, Reserved Instances, Savings Plans aur Spot Instances ko real-world scenarios ke saath detail mein cover karega.
+
+
+
+Scenario					Correct choice
+Unpredictable short-term workload		On-Demand
+Predictable EC2 usage for 1–3 years		Reserved Instance
+Flexible compute spend commitment		Compute Savings Plan
+Specific EC2 family and Region commitment	EC2 Instance Savings Plan
+Interruptible batch processing			Spot
+Physical server and host-level visibility	Dedicated Host
+Hardware isolation				Dedicated Instance
+Guaranteed capacity in a particular AZ		On-Demand Capacity Reservation
+
+
+# AWS SAA-C03 Preparation — Day Notes
+## Topics: EC2 Placement Groups, User Data, Metadata, IAM Instance Profile, Auto Scaling Group, Launch Template, ALB
+
+---
+
+# 1. EC2 Placement Groups
+
+Placement Groups ka use EC2 instances ko AWS infrastructure mein strategically place karne ke liye hota hai.
+
+AWS mein 3 types hain:
+
+### A. Cluster Placement Group
+
+- Instances ko ek hi Availability Zone mein close placement milti hai.
+- Low network latency aur high network throughput.
+- HPC (High Performance Computing) aur tightly coupled applications ke liye useful.
+- Hardware failure ka impact ek saath multiple instances par ho sakta hai.
+- Hardware failure hone par AWS automatically sabhi instances ko doosre hardware par migrate nahi karta.
+
+**Example:** High-performance computing application jisme EC2 instances ke beech frequent communication hota hai.
+
+### B. Spread Placement Group
+
+- Instances ko separate underlying hardware/racks par place kiya jata hai.
+- Hardware failure isolation provide karta hai.
+- Critical applications ke liye useful.
+- Maximum 7 running instances per AZ per Spread Placement Group.
+
+**Example:** 5 critical EC2 instances hain aur chahte hain ki ek hardware failure se sabhi instances affect na hon.
+
+### C. Partition Placement Group
+
+- Instances ko multiple logical partitions mein divide kiya jata hai.
+- Har partition ka separate underlying hardware hota hai.
+- Maximum 7 partitions per AZ.
+- Distributed applications ke liye useful.
+
+**Example:** Kafka, Hadoop aur Cassandra.
+
+### Quick Revision
+
+| Type | Main purpose |
+|---|---|
+| Cluster | Low latency, high throughput |
+| Spread | Hardware failure isolation |
+| Partition | Distributed workloads, partition-level isolation |
+
+---
+
+# 2. EC2 User Data
+
+User Data ka matlab hai EC2 launch hote waqt instance ko startup instructions dena.
+
+Iska use automatically software install aur configure karne ke liye hota hai.
+
+### Example
+
+EC2 launch hote waqt Nginx install karna:
+
+```bash
+#!/bin/bash
+apt-get update -y
+apt-get install nginx -y
+systemctl enable nginx
+systemctl start nginx
+```
+
+### Important Points
+
+- User Data commonly first boot par execute hota hai.
+- Linux par script generally root user ke under execute hoti hai.
+- Default behavior mein har reboot par dobara execute nahi hota.
+- Auto Scaling Group ke naye instances par User Data bootstrap script execute ho sakti hai.
+- Passwords aur AWS Secret Keys User Data mein hardcode nahi karne chahiye.
+
+### User Data logs
+
+```bash
+sudo cat /var/log/cloud-init-output.log
+```
+
+### Interview Question
+
+**Q: Agar har EC2 boot par script execute karni hai toh kya use karoge?**
+
+Answer: Linux mein systemd service configure kar sakte hain aur use enable kar sakte hain.
+
+---
+
+# 3. EC2 Instance Metadata
+
+Metadata ka matlab hai running EC2 instance ke baare mein information.
+
+Examples:
+
+- Instance ID
+- Private IP
+- Instance Type
+- Availability Zone
+- IAM Role information
+
+Metadata endpoint:
+
+```text
+http://169.254.169.254/
+```
+
+Ye link-local endpoint hai.
+
+### IMDSv1 vs IMDSv2
+
+| IMDSv1 | IMDSv2 |
+|---|---|
+| Token required nahi | Token required |
+| Direct request | Pehle token lena hota hai |
+| Less secure | Additional security protection |
+
+**Exam point:** IMDSv2 token-based request mechanism use karta hai aur SSRF attacks ke against additional protection provide karta hai.
+
+### IMDSv2 se Instance ID retrieve karna
+
+```bash
+TOKEN=$(curl -X PUT \
+  "http://169.254.169.254/latest/api/token" \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+
+curl -H "X-aws-ec2-metadata-token: $TOKEN" \
+  http://169.254.169.254/latest/meta-data/instance-id
+```
+
+---
+
+# 4. IAM Role and Instance Profile
+
+Suppose EC2 application ko S3 bucket se files read karni hain.
+
+Galat approach:
+
+```python
+AWS_ACCESS_KEY = "..."
+AWS_SECRET_KEY = "..."
+```
+
+Credentials hardcode karna security risk hai.
+
+### Correct approach
+
+1. IAM Role create karo.
+2. Role ko required S3 permissions do.
+3. Role ko EC2 ke saath associate karo.
+4. Instance Profile ke through role EC2 ko available hota hai.
+5. Application temporary credentials automatically obtain kar sakti hai.
+
+### Difference
+
+| Component | Responsibility |
+|---|---|
+| IAM Role | Permissions define karta hai |
+| Instance Profile | IAM Role ko EC2 ke saath associate karta hai |
+| IMDS | EC2 ko temporary credentials retrieve karne deta hai |
+
+**Important:** Instance Profile khud S3 permission nahi deta. Actual permissions IAM Role ki policy mein defined hoti hain.
+
+**Interview Answer:**
+
+"No, we don't need to configure AWS Access Key and Secret Key manually on every EC2 instance. We attach an IAM Role through an Instance Profile. The application obtains temporary credentials automatically through the EC2 metadata service."
+
+---
+
+# 5. EC2 Auto Scaling Group (ASG)
+
+Auto Scaling Group automatically EC2 instances ki quantity manage karta hai.
+
+Example:
+
+Normal traffic mein 2 instances chahiye, lekin high traffic mein 10 instances chahiye.
+
+ASG configured scaling policies ke according instances increase ya decrease kar sakta hai.
+
+### ASG ki 3 important settings
+
+| Setting | Meaning |
+|---|---|
+| Minimum Capacity | Minimum number of instances |
+| Desired Capacity | Target number of instances |
+| Maximum Capacity | Maximum allowed instances |
+
+Example:
+
+```text
+Minimum = 2
+Desired = 4
+Maximum = 10
+```
+
+Normal target 4 instances maintain karna hai.
+
+Traffic badhne par 10 tak scale kar sakta hai. Traffic kam hone par minimum 2 tak scale-in kar sakta hai.
+
+**Important:** Minimum capacity normal target nahi hoti. Desired capacity target hoti hai.
+
+### ASG ke Scaling Types
+
+**1. Dynamic Scaling**
+
+Metrics aur alarms ke basis par scaling.
+
+**2. Target Tracking Scaling**
+
+Kisi metric ko target ke aas-paas maintain karna.
+
+Example: Average CPU utilization approximately 50% rakhna.
+
+**3. Scheduled Scaling**
+
+Fixed time par capacity change karna.
+
+**4. Predictive Scaling**
+
+Historical traffic patterns ke basis par future demand predict karna.
+
+### Unhealthy EC2 Replacement
+
+Agar ASG health checks ke through instance unhealthy detect karta hai, toh use terminate karke replacement launch kar sakta hai.
+
+---
+
+# 6. Launch Template
+
+ASG ko EC2 instances launch karne ke liye configuration chahiye.
+
+Launch Template mein ye details define hoti hain:
+
+- AMI ID
+- Instance Type
+- Key Pair
+- Security Groups
+- IAM Instance Profile
+- EBS Volumes
+- User Data
+
+### Architecture
+
+```text
+Launch Template
+      |
+      v
+Auto Scaling Group
+      |
+      v
+EC2 Instance 1
+EC2 Instance 2
+EC2 Instance 3
+```
+
+### Launch Template vs Launch Configuration
+
+| Launch Template | Launch Configuration |
+|---|---|
+| Newer approach | Older approach |
+| Multiple versions | Versioning support nahi |
+| More configuration options | Limited options |
+| Recommended | Legacy |
+
+### Launch Template Versions
+
+Suppose ASG Version 1 use kar raha hai aur tum Version 2 create karte ho.
+
+ASG automatically Version 2 use nahi karega if it is configured to use a specific version.
+
+ASG ki configuration update karni hogi.
+
+Important version selectors:
+
+- `$Latest`
+- `$Default`
+- Specific version number
+
+---
+
+# 7. Application Load Balancer (ALB)
+
+Load Balancer incoming traffic ko multiple backend instances mein distribute karta hai.
+
+Suppose application ke peeche 3 EC2 instances hain.
+
+ALB incoming HTTP/HTTPS requests ko healthy targets tak forward karta hai.
+
+### ALB vs ASG
+
+| ALB | ASG |
+|---|---|
+| Incoming traffic distribute karta hai | EC2 instances manage karta hai |
+| Health checks perform karta hai | Unhealthy instances replace kar sakta hai |
+| Target Group use karta hai | Launch Template use kar sakta hai |
+
+Important: ALB directly ASG se instance request nahi karta. ASG scaling policies ke according instances launch karta hai.
+
+### Target Group
+
+Target Group mein backend targets register hote hain.
+
+ASG ko Target Group ke saath associate kar sakte hain. Naye EC2 instances automatically register ho sakte hain.
+
+Health checks pass hone ke baad normal traffic receive kar sakte hain.
+
+### Architecture
+
+```text
+           Users
+             |
+             v
+      Application Load Balancer
+             |
+             v
+         Target Group
+          /   |   \
+         /    |    \
+        v     v     v
+      EC2   EC2   EC2
+        \     |     /
+         Auto Scaling Group
+```
+
+### EC2 Running vs Application Healthy
+
+Ye dono alag concepts hain.
+
+Example:
+
+```text
+EC2 State: running
+Application: crashed
+ALB Health: unhealthy
+```
+
+EC2 running hone ka matlab application healthy hona nahi hai.
+
+- EC2 Status Check: Instance/infrastructure ki health.
+- ALB Health Check: Backend application endpoint ki health.
+
+ALB unhealthy target ko normal traffic ke liye avoid karta hai jab healthy targets available hon.
+
+### ASG + ELB Health Checks
+
+Agar ASG mein ELB health checks configured hain, toh ASG ALB ke reported health status ka use karke unhealthy instance replace kar sakta hai.
+
+---
+
+# 8. Important Exam Revision
+
+| Scenario | Correct AWS Concept |
+|---|---|
+| HPC application, low latency | Cluster Placement Group |
+| Critical instances, hardware isolation | Spread Placement Group |
+| Kafka distributed workload | Partition Placement Group |
+| EC2 launch par software install | User Data |
+| EC2 ki information retrieve karna | Instance Metadata |
+| Secure metadata access | IMDSv2 |
+| EC2 ko S3 access dena without hardcoded keys | IAM Role + Instance Profile |
+| Application ko temporary credentials | IMDS |
+| EC2 instances ki quantity manage karna | Auto Scaling Group |
+| CPU target approximately 50% maintain karna | Target Tracking Scaling |
+| EC2 launch configuration | Launch Template |
+| Incoming HTTP/HTTPS traffic distribute karna | ALB |
+| Backend instances register karna | Target Group |
+| Application health check | ALB Health Check |
+| Unhealthy EC2 replacement | ASG health checks |
+
+---
+
+# 9. Aaj ke Weak Areas
+
+1. User Data normally har reboot par execute nahi hota.
+2. Minimum capacity aur Desired capacity mein difference.
+3. Instance Profile aur IAM Role ka difference.
+4. Launch Template mein actual configuration define hoti hai.
+5. ALB aur ASG independently different responsibilities perform karte hain.
+6. EC2 running hone ka matlab application healthy hona nahi hai.
+
+## Preparation Rule
+
+Sirf option ya definition yaad nahi karni.
+
+Har AWS service ke liye ye samajhna hai:
+
+- Ye service kya karti hai?
+- Iski zaroorat kyun padti hai?
+- Real production mein kahan use hoti hai?
+- Iske alternatives kya hain?
+- AWS exam scenario mein correct answer kyun hai?
+
+**End of today's notes.**
